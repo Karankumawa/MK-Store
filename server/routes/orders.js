@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../config/supabase');
 const jwt = require('jsonwebtoken');
-const { verifyAdmin } = require('../middleware/adminAuth');
+const { verifyAdmin, JWT_SECRET } = require('../middleware/adminAuth');
 
 // Middleware to verify token strictly (Login is REQUIRED to place orders or manage personal orders)
 const authStrict = (req, res, next) => {
@@ -12,7 +12,7 @@ const authStrict = (req, res, next) => {
     }
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded.user;
         if (!req.user || !req.user.id) {
             return res.status(401).json({ msg: 'Invalid user session. Please sign in again.' });
@@ -61,16 +61,11 @@ router.post('/', authStrict, async (req, res) => {
 });
 
 // Get Current User's Orders
-router.get('/myorders', async (req, res) => {
-    const token = req.header('x-auth-token');
-    if (!token) return res.status(401).json({ msg: 'No token, authorization denied' });
-
+router.get('/myorders', authStrict, async (req, res) => {
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        // Find orders for this user
         const { data: orders, error } = await supabase.from('orders')
             .select('*')
-            .eq('user_id', decoded.user.id)
+            .eq('user_id', req.user.id)
             .order('date', { ascending: false });
             
         if (error) throw error;
@@ -92,18 +87,13 @@ router.get('/myorders', async (req, res) => {
 });
 
 // Cancel User Order
-router.put('/:id/cancel', async (req, res) => {
-    const token = req.header('x-auth-token');
-    if (!token) return res.status(401).json({ msg: 'No token, authorization denied' });
-
+router.put('/:id/cancel', authStrict, async (req, res) => {
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        
         const { data: order, error: fetchError } = await supabase.from('orders').select('*').eq('id', req.params.id).single();
         if (fetchError || !order) return res.status(404).json({ msg: 'Order not found' });
 
         // Ensure user owns this order
-        if (order.user_id !== decoded.user.id) {
+        if (order.user_id !== req.user.id) {
             return res.status(401).json({ msg: 'Not authorized' });
         }
 

@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const supabase = require('../config/supabase');
 const admin = require('../config/firebase'); // Import Firebase Admin
-const { verifyAdmin, syncUserToFirebase } = require('../middleware/adminAuth');
+const { verifyAdmin, syncUserToFirebase, JWT_SECRET } = require('../middleware/adminAuth');
 
 // Get All Users (Admin Only)
 router.get('/users', verifyAdmin, async (req, res) => {
@@ -107,7 +107,7 @@ router.post('/register', async (req, res) => {
         syncUserToFirebase(user.email, password, user.username, user.role);
 
         const payload = { user: { id: user.id, role: user.role } };
-        jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' }, (err, token) => {
+        jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' }, (err, token) => {
             if (err) throw err;
             res.json({ token, user: { id: user.id, username: user.username, email: user.email, role: user.role } });
         });
@@ -154,7 +154,7 @@ router.post('/login', async (req, res) => {
         // Sync to Firebase Auth if user or admin
         syncUserToFirebase(user.email, null, user.username, role);
 
-        jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: '7d' }, (err, token) => {
+        jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' }, (err, token) => {
             if (err) throw err;
             res.json({ token, user: { id: user.id, username: user.username, email: user.email, role: role } });
         });
@@ -170,7 +170,7 @@ router.get('/me', async (req, res) => {
         const token = req.header('x-auth-token');
         if (!token) return res.status(401).json({ msg: 'No token, authorization denied' });
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
 
         // First attempt to find in users table
         let { data: user } = await supabase.from('users')
@@ -216,7 +216,7 @@ router.put('/me', async (req, res) => {
         const token = req.header('x-auth-token');
         if (!token) return res.status(401).json({ msg: 'No token, authorization denied' });
 
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
         
         const { address, city, zip, phone } = req.body;
         const updates = {};
@@ -350,8 +350,11 @@ router.post('/google', async (req, res) => {
         }
 
         const userId = user.id || user._id;
-        const payload = { user: { id: userId, role: user.role || 'user' } };
-        jwt.sign(payload, process.env.JWT_SECRET || 'mkstore_fallback_secret', { expiresIn: '7d' }, (err, jwtToken) => {
+        const userRole = user.role || 'user';
+        syncUserToFirebase(user.email, null, user.username, userRole);
+
+        const payload = { user: { id: userId, role: userRole } };
+        jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' }, (err, jwtToken) => {
             if (err) throw err;
             res.json({
                 token: jwtToken,

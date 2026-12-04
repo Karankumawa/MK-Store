@@ -2,6 +2,8 @@ const jwt = require('jsonwebtoken');
 const supabase = require('../config/supabase');
 const admin = require('../config/firebase');
 
+const JWT_SECRET = process.env.JWT_SECRET || 'mkstore_fallback_secret';
+
 /**
  * Synchronize user credentials and admin claims to Firebase Auth
  */
@@ -55,7 +57,7 @@ async function verifyAdmin(req, res, next) {
     if (!token) return res.status(401).json({ msg: 'No token, authorization denied' });
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded.user;
 
         let activeRole = req.user.role;
@@ -88,5 +90,6 @@ async function verifyAdmin(req, res, next) {
 
 module.exports = {
     verifyAdmin,
-    syncUserToFirebase
+    syncUserToFirebase,
+    JWT_SECRET
 };

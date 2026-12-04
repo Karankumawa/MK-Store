@@ -151,10 +151,14 @@ function handlePostAuth(user, token) {
     }
 
     const urlParams = new URLSearchParams(window.location.search);
-    const redirect = urlParams.get('redirect');
-    if (redirect) {
-        setTimeout(() => window.location.href = redirect, 1000);
-        return;
+    const rawRedirect = urlParams.get('redirect');
+    if (rawRedirect) {
+        const cleaned = rawRedirect.trim();
+        const isSafeRelative = cleaned && !cleaned.startsWith('//') && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleaned);
+        if (isSafeRelative) {
+            setTimeout(() => window.location.href = cleaned, 1000);
+            return;
+        }
     }
 
     setTimeout(() => {
@@ -195,6 +199,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // Restore remembered email if saved
+    const rememberBox = document.getElementById('remember');
+    const emailInput = document.getElementById('email');
+    if (rememberBox && emailInput) {
+        try {
+            const savedEmail = localStorage.getItem('mkstore_remember_email');
+            if (savedEmail) {
+                emailInput.value = savedEmail;
+                rememberBox.checked = true;
+            }
+        } catch (e) {}
+    }
+
     // Login Handling
     if (loginForm) {
         loginForm.addEventListener('submit', async (e) => {
@@ -202,6 +219,16 @@ document.addEventListener('DOMContentLoaded', () => {
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value.trim();
             const btn = loginForm.querySelector('button[type="submit"]');
+
+            if (rememberBox) {
+                try {
+                    if (rememberBox.checked && email) {
+                        localStorage.setItem('mkstore_remember_email', email);
+                    } else {
+                        localStorage.removeItem('mkstore_remember_email');
+                    }
+                } catch (ex) {}
+            }
 
             try {
                 setLoading(btn, true, 'Logging in...');
@@ -270,8 +297,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function setLoading(btn, isLoading, text) {
     if (!btn) return;
-    btn.disabled = isLoading;
-    btn.innerHTML = isLoading ? `<i class="fa fa-spinner fa-spin"></i> ${text}` : text;
+    if (isLoading) {
+        if (!btn.dataset.origHtml) btn.dataset.origHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa fa-spinner fa-spin"></i> ${text}`;
+    } else {
+        btn.disabled = false;
+        btn.innerHTML = btn.dataset.origHtml || text;
+    }
 }
 
 function showNotification(msg, type = 'success') {

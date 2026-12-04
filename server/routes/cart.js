@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../config/supabase');
 const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../middleware/adminAuth');
 
 // Strict Auth Middleware - each user has their isolated cart
 const authStrict = (req, res, next) => {
@@ -11,7 +12,7 @@ const authStrict = (req, res, next) => {
     }
 
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, JWT_SECRET);
         req.user = decoded.user;
         if (!req.user || !req.user.id) {
             return res.status(401).json({ msg: 'Invalid token payload' });

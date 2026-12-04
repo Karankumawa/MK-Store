@@ -507,6 +507,7 @@ async function saveProduct(e) {
         });
 
         if (res.ok) {
+            try { sessionStorage.removeItem('mkstore_catalog_cache'); } catch (e) {}
             alert(id ? 'Product updated successfully!' : 'Product added successfully!');
             closeProductModal();
             loadSection('products'); // Reload table
@@ -530,6 +531,7 @@ async function deleteProduct(id) {
         });
         
         if (res.ok) {
+            try { sessionStorage.removeItem('mkstore_catalog_cache'); } catch (e) {}
             alert('Product deleted successfully!');
             loadSection('products'); // Reload table
         } else {

@@ -42,13 +42,17 @@ document.addEventListener('DOMContentLoaded', function () {
         const categoryQuery = urlParams.get('category') || window.pageCategory;
 
         if (searchQuery) {
+            const safeSearch = window.mkEscapeHtml ? window.mkEscapeHtml(searchQuery) : searchQuery.replace(/[<>"'&]/g, '');
+            document.title = `Search: ${safeSearch} — M.K. Store`;
             applySearchFilter(searchQuery);
             const header = document.querySelector('.shop-header h1');
-            if (header) header.innerHTML = `Search Results: "${searchQuery}" <a href="shop.html" style="font-size:0.8rem; color:var(--brand); margin-left:10px;">(Clear)</a>`;
+            if (header) header.innerHTML = `Search Results: "${safeSearch}" <a href="shop.html" style="font-size:0.8rem; color:var(--brand); margin-left:10px;">(Clear)</a>`;
         } else if (categoryQuery) {
+            const safeCat = window.mkEscapeHtml ? window.mkEscapeHtml(categoryQuery) : categoryQuery.replace(/[<>"'&]/g, '');
+            document.title = `${safeCat} — M.K. Store`;
             applyCategoryFilter(categoryQuery);
             const header = document.querySelector('.shop-header h1');
-            if (header) header.innerHTML = `Category: "${categoryQuery}" <a href="shop.html" style="font-size:0.8rem; color:var(--brand); margin-left:10px;">(Clear)</a>`;
+            if (header) header.innerHTML = `Category: "${safeCat}" <a href="shop.html" style="font-size:0.8rem; color:var(--brand); margin-left:10px;">(Clear)</a>`;
 
             // Highlight active pill
             document.querySelectorAll('.cat-pill').forEach(pill => {
@@ -88,22 +92,43 @@ document.addEventListener('DOMContentLoaded', function () {
         displayProducts();
     }
 
-    // Fetch Products from API
+    // Fetch Products from API (with instant warm sessionStorage cache)
     async function fetchProducts() {
         if (!productGrid) return;
 
-        productGrid.innerHTML = '<p class="loading-text">Loading products...</p>';
+        try {
+            const cachedRaw = sessionStorage.getItem('mkstore_catalog_cache');
+            if (cachedRaw) {
+                const parsed = JSON.parse(cachedRaw);
+                if (parsed && parsed.expiry > Date.now() && Array.isArray(parsed.data) && parsed.data.length > 0) {
+                    products = parsed.data;
+                    filteredProducts = [...products];
+                    return;
+                }
+            }
+        } catch (e) {}
+
+        productGrid.innerHTML = Array.from({ length: 4 }, () => `
+            <div class="mk-skeleton-card">
+                <div class="mk-skeleton-box mk-skeleton-img"></div>
+                <div class="mk-skeleton-box mk-skeleton-line-sm"></div>
+                <div class="mk-skeleton-box mk-skeleton-line-lg"></div>
+                <div class="mk-skeleton-box mk-skeleton-line-md"></div>
+            </div>
+        `).join('');
 
         try {
             const res = await fetch(PRODUCT_API);
             if (!res.ok) throw new Error('Failed to fetch products');
 
             products = await res.json();
-            // Default: Show all unless searched
             filteredProducts = [...products];
-
-            // Note: displayProducts() is called after search check in initShop()
-
+            try {
+                sessionStorage.setItem('mkstore_catalog_cache', JSON.stringify({
+                    expiry: Date.now() + 120000,
+                    data: products
+                }));
+            } catch (e) {}
         } catch (err) {
             console.error(err);
             productGrid.innerHTML = '<p class="error-text">Error loading products. Please try again later.</p>';
