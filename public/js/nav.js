@@ -319,21 +319,28 @@ function updateNavigation() {
         userLi.id = 'nav-user-pill-container';
         userLi.className = 'nav-user-item';
 
-        const userInitial = (user.username || 'U').charAt(0).toUpperCase();
+        const rawName = user.username || 'User';
+        const safeName = escapeHtml(rawName);
+        const safeEmail = escapeHtml(user.email || '');
+        const userInitial = escapeHtml(rawName.charAt(0).toUpperCase());
+        const avatarSrc = user.profilePicture || user.picture || null;
+        const avatarHtml = avatarSrc
+            ? `<img src="${escapeHtml(avatarSrc)}" alt="${safeName}" referrerpolicy="no-referrer" style="width:100%;height:100%;border-radius:50%;object-fit:cover;" onerror="this.parentElement.textContent='${userInitial}'">`
+            : userInitial;
         const roleBadge = user.role === 'admin' ? '<span class="nav-role-badge">Admin</span>' : '';
 
         userLi.innerHTML = `
             <div class="user-dropdown-wrapper">
                 <button class="user-dropdown-trigger" id="user-dropdown-btn">
-                    <span class="user-avatar-circle">${userInitial}</span>
-                    <span class="user-name-label">${user.username}</span>
+                    <span class="user-avatar-circle">${avatarHtml}</span>
+                    <span class="user-name-label">${safeName}</span>
                     ${roleBadge}
                     <i class="fa-solid fa-chevron-down caret-icon"></i>
                 </button>
                 <div class="user-dropdown-menu" id="user-dropdown-menu">
                     <div class="user-dropdown-header">
-                        <strong>${user.username}</strong>
-                        <span class="user-email-text">${user.email || ''}</span>
+                        <strong>${safeName}</strong>
+                        <span class="user-email-text">${safeEmail}</span>
                     </div>
                     <div class="user-dropdown-divider"></div>
                     <a href="profile.html" class="dropdown-link"><i class="fa-solid fa-user-gear"></i> My Profile & Details</a>
@@ -395,32 +402,43 @@ function setupMobileMenu() {
     const navLinks = document.querySelector('.nav-links');
 
     if (menuToggle && navLinks) {
+        menuToggle.setAttribute('aria-expanded', 'false');
+        const closeMenu = () => {
+            navLinks.classList.remove('active');
+            menuToggle.classList.remove('active');
+            menuToggle.setAttribute('aria-expanded', 'false');
+            document.body.classList.remove('nav-active');
+        };
+
         menuToggle.onclick = function (e) {
             e.preventDefault();
             e.stopPropagation();
             const isOpen = navLinks.classList.toggle('active');
             menuToggle.classList.toggle('active', isOpen);
+            menuToggle.setAttribute('aria-expanded', String(isOpen));
             document.body.classList.toggle('nav-active', isOpen);
         };
 
         // Close menu on navigation link click
         navLinks.addEventListener('click', function (e) {
-            if (e.target.tagName === 'A' || e.target.closest('a')) {
-                navLinks.classList.remove('active');
-                menuToggle.classList.remove('active');
-                document.body.classList.remove('nav-active');
-            }
+            if (e.target.tagName === 'A' || e.target.closest('a')) closeMenu();
         });
 
-        // Close menu when tapping anywhere outside
+        // Close menu on Escape or outside tap
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && navLinks.classList.contains('active')) closeMenu();
+        });
         document.addEventListener('click', function (e) {
-            if (!navLinks.contains(e.target) && !menuToggle.contains(e.target)) {
-                navLinks.classList.remove('active');
-                menuToggle.classList.remove('active');
-                document.body.classList.remove('nav-active');
-            }
+            if (!navLinks.contains(e.target) && !menuToggle.contains(e.target)) closeMenu();
         });
     }
+}
+
+// Safe HTML escaping helper to prevent XSS
+function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[s]));
 }
 
 // Global Search Bar Handler with Live Instant Suggestions
@@ -428,9 +446,25 @@ let _catalogCache = null;
 async function getCatalogCached() {
     if (_catalogCache && _catalogCache.length) return _catalogCache;
     try {
+        const cachedRaw = sessionStorage.getItem('mkstore_catalog_cache');
+        if (cachedRaw) {
+            const parsed = JSON.parse(cachedRaw);
+            if (parsed && parsed.expiry > Date.now() && Array.isArray(parsed.data)) {
+                _catalogCache = parsed.data;
+                return _catalogCache;
+            }
+        }
+    } catch (e) {}
+    try {
         const res = await fetch('/api/products');
         if (res.ok) {
             _catalogCache = await res.json();
+            try {
+                sessionStorage.setItem('mkstore_catalog_cache', JSON.stringify({
+                    expiry: Date.now() + 120000,
+                    data: _catalogCache
+                }));
+            } catch (e) {}
             return _catalogCache;
         }
     } catch (e) {
@@ -478,30 +512,35 @@ function setupGlobalSearch() {
                     return name.includes(query) || cat.includes(query) || desc.includes(query);
                 }).slice(0, 5);
 
+                const safeQuery = escapeHtml(query);
                 if (matches.length === 0) {
                     suggestBox.innerHTML = `
-                        <div class="suggest-empty">No quick matches for "<b>${query}</b>"</div>
+                        <div class="suggest-empty">No quick matches for "<b>${safeQuery}</b>"</div>
                         <div class="suggest-footer" onclick="window.location.href='search.html?q=${encodeURIComponent(query)}'">
-                            <span>Search all products for "${query}"</span> <i class="fa fa-arrow-right"></i>
+                            <span>Search all products for "${safeQuery}"</span> <i class="fa fa-arrow-right"></i>
                         </div>
                     `;
                 } else {
                     suggestBox.innerHTML = `
                         <div class="suggest-header">Top Results</div>
-                        ${matches.map(p => `
-                            <a href="product.html?id=${p._id || p.id}" class="suggest-item">
-                                <img src="${p.image || 'assets/placeholder.png'}" alt="${p.name}" onerror="this.src='assets/placeholder.png'">
+                        ${matches.map(p => {
+                            const origImg = p.image || 'assets/placeholder.png';
+                            const optImg = mkOptimizeImg(origImg);
+                            return `
+                            <a href="product.html?id=${encodeURIComponent(p._id || p.id)}" class="suggest-item">
+                                <img src="${escapeHtml(optImg)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" onerror="mkHandleImgError(this, '${escapeHtml(origImg)}')">
                                 <div class="suggest-info">
-                                    <div class="suggest-title">${p.name}</div>
+                                    <div class="suggest-title">${escapeHtml(p.name)}</div>
                                     <div class="suggest-meta">
-                                        <span class="suggest-cat">${p.category}</span>
+                                        <span class="suggest-cat">${escapeHtml(p.category)}</span>
                                         <span class="suggest-price">$${Number(p.price || 0).toFixed(2)}</span>
                                     </div>
                                 </div>
                             </a>
-                        `).join('')}
+                        `;
+                        }).join('')}
                         <div class="suggest-footer" onclick="window.location.href='search.html?q=${encodeURIComponent(query)}'">
-                            <span>View all results for "<b>${query}</b>"</span> <i class="fa fa-arrow-right"></i>
+                            <span>View all results for "<b>${safeQuery}</b>"</span> <i class="fa fa-arrow-right"></i>
                         </div>
                     `;
                 }
@@ -514,6 +553,8 @@ function setupGlobalSearch() {
                 e.preventDefault();
                 suggestBox.classList.remove('active');
                 performSearch(input.value);
+            } else if (e.key === 'Escape') {
+                suggestBox.classList.remove('active');
             }
         });
 
@@ -534,12 +575,65 @@ function setupGlobalSearch() {
     });
 }
 
+// Prefer compressed local WebP assets while gracefully falling back to PNG
+function mkOptimizeImg(src) {
+    if (!src || typeof src !== 'string') return 'assets/placeholder.webp';
+    const clean = src.trim();
+    if (/^(https?:)?\/\//i.test(clean) || clean.startsWith('data:')) return clean;
+    if (/assets\/.*\.png$/i.test(clean)) {
+        return clean.replace(/\.png$/i, '.webp');
+    }
+    return clean;
+}
+
+function mkHandleImgError(imgEl, originalSrc) {
+    if (!imgEl) return;
+    if (originalSrc && imgEl.dataset.pngTried !== '1' && !imgEl.src.endsWith(originalSrc)) {
+        imgEl.dataset.pngTried = '1';
+        imgEl.src = originalSrc;
+    } else if (!imgEl.dataset.phTried) {
+        imgEl.dataset.phTried = '1';
+        imgEl.src = 'assets/placeholder.png';
+    }
+}
+
+// Smooth Floating Back-to-Top Control (bottom-left so it never overlaps AI chat)
+function setupBackToTop() {
+    if (document.getElementById('mk-back-to-top')) return;
+    const btn = document.createElement('button');
+    btn.id = 'mk-back-to-top';
+    btn.className = 'mk-back-to-top';
+    btn.setAttribute('aria-label', 'Back to top');
+    btn.title = 'Back to top';
+    btn.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+    document.body.appendChild(btn);
+
+    btn.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    let ticking = false;
+    const onScroll = () => {
+        if (!ticking) {
+            requestAnimationFrame(() => {
+                btn.classList.toggle('visible', window.scrollY > 360);
+                const hdr = document.getElementById('main-header');
+                if (hdr) hdr.classList.toggle('scrolled', window.scrollY > 20);
+                ticking = false;
+            });
+            ticking = true;
+        }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+}
+
 // Initialize on DOM load
 document.addEventListener('DOMContentLoaded', () => {
     updateNavigation();
     updateCartCount();
     setupMobileMenu();
     setupGlobalSearch();
+    setupBackToTop();
 
     // Background sync user cart if logged in
     if (UserAuth.isLoggedIn()) {
@@ -555,3 +649,6 @@ window.closeAuthModal = closeAuthModal;
 window.showToast = showToast;
 window.updateNavigation = updateNavigation;
 window.updateCartCount = updateCartCount;
+window.mkOptimizeImg = mkOptimizeImg;
+window.mkHandleImgError = mkHandleImgError;
+window.mkEscapeHtml = escapeHtml;

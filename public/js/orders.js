@@ -176,12 +176,13 @@ async function loadUserOrders() {
                         const price = Number(item.price || 0).toFixed(2);
                         const qty = item.quantity || 1;
                         const sub = (Number(item.price || 0) * qty).toFixed(2);
-                        const img = item.image || 'assets/placeholder.png';
+                        const origImg = item.image || 'assets/placeholder.png';
+                        const img = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
                         const pId = item._id || item.id;
 
                         return `
                         <div class="order-item-row">
-                            <img src="${img}" alt="${item.name}" class="order-item-thumb" onerror="this.src='assets/placeholder.png'">
+                            <img src="${img}" alt="${item.name}" class="order-item-thumb" loading="lazy" decoding="async" onerror="if(window.mkHandleImgError){mkHandleImgError(this,'${origImg}')}else{this.src='assets/placeholder.png'}">
                             <div class="order-item-details">
                                 <a href="product.html?id=${pId}" class="order-item-title">${item.name}</a>
                                 <div class="order-item-meta">

@@ -6,8 +6,20 @@ const fs = require('fs');
 const path = require('path');
 const { verifyAdmin } = require('../middleware/adminAuth');
 
-// Helper to load rich metadata (description, specs) from catalog store
+// In-memory caches for fast product catalog responses
+let _catalogMetaCache = null;
+let _productsListCache = null;
+let _productsCacheExpiry = 0;
+const PRODUCTS_CACHE_TTL_MS = 60 * 1000;
+
+function invalidateProductsCache() {
+    _productsListCache = null;
+    _productsCacheExpiry = 0;
+}
+
+// Helper to load rich metadata (description, specs) from catalog store (cached in memory)
 function getCatalogMetaMap() {
+    if (_catalogMetaCache) return _catalogMetaCache;
     try {
         const storePath = path.join(__dirname, '..', 'data', 'store.json');
         if (fs.existsSync(storePath)) {
@@ -17,6 +29,7 @@ function getCatalogMetaMap() {
                 if (p.name) map[p.name.toLowerCase().trim()] = p;
                 if (p.id) map[p.id] = p;
             });
+            _catalogMetaCache = map;
             return map;
         }
     } catch(e) {}
@@ -29,6 +42,12 @@ const adminAuth = verifyAdmin;
 // Get All Products
 router.get('/', async (req, res) => {
     try {
+        const now = Date.now();
+        if (_productsListCache && now < _productsCacheExpiry) {
+            res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+            return res.json(_productsListCache);
+        }
+
         const { data: products, error } = await supabase.from('products').select('*').order('name', { ascending: true });
         if (error) throw error;
 
@@ -50,6 +69,10 @@ router.get('/', async (req, res) => {
                 }
             };
         });
+
+        _productsListCache = mappedProducts;
+        _productsCacheExpiry = now + PRODUCTS_CACHE_TTL_MS;
+        res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
         res.json(mappedProducts);
     } catch (err) {
         console.error(err.message);
@@ -60,7 +83,18 @@ router.get('/', async (req, res) => {
 // Get Single Product by ID
 router.get('/:id', async (req, res) => {
     try {
-        const { data: product, error } = await supabase.from('products').select('*').eq('id', req.params.id).single();
+        const targetId = req.params.id;
+
+        // Serve immediately from warm in-memory catalog cache when valid
+        if (_productsListCache && Date.now() < _productsCacheExpiry) {
+            const cached = _productsListCache.find(p => p.id === targetId || p._id === targetId);
+            if (cached) {
+                res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+                return res.json(cached);
+            }
+        }
+
+        const { data: product, error } = await supabase.from('products').select('*').eq('id', targetId).single();
         if (error || !product) {
             return res.status(404).json({ msg: 'Product not found' });
         }
@@ -80,6 +114,7 @@ router.get('/:id', async (req, res) => {
                 "Customer Support": "24/7 Assistance"
             };
         }
+        res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
         res.json(product);
     } catch (err) {
         console.error(err.message);
@@ -108,6 +143,7 @@ router.post('/', adminAuth, async (req, res) => {
         const { data: product, error } = await supabase.from('products').insert(newProduct).select().single();
         if (error) throw error;
 
+        invalidateProductsCache();
         product._id = product.id;
         res.json(product);
     } catch (err) {
@@ -145,6 +181,7 @@ router.put('/:id', adminAuth, async (req, res) => {
 
         if (error) throw error;
         
+        invalidateProductsCache();
         product._id = product.id;
         res.json(product);
     } catch (err) {
@@ -158,6 +195,7 @@ router.delete('/:id', adminAuth, async (req, res) => {
     try {
         const { error } = await supabase.from('products').delete().eq('id', req.params.id);
         if (error) throw error;
+        invalidateProductsCache();
         res.json({ msg: 'Product removed' });
     } catch (err) {
         console.error(err.message);
@@ -165,8 +203,8 @@ router.delete('/:id', adminAuth, async (req, res) => {
     }
 });
 
-// Seed Products (One-time use to populate DB)
-router.post('/seed', async (req, res) => {
+// Seed Products (Admin Only)
+router.post('/seed', adminAuth, async (req, res) => {
     try {
         // Clear existing (delete all where id is not null)
         await supabase.from('products').delete().neq('id', '00000000-0000-0000-0000-000000000000');

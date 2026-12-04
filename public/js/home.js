@@ -1,8 +1,20 @@
 document.addEventListener('DOMContentLoaded', () => {
+    hydrateDeferredSlides();
     fetchFeaturedProducts();
     initSliderControls();
     initFlashTimer();
 });
+
+// Lazy-hydrate offscreen Hero slides after DOM is ready so Slide 1 LCP paints fastest
+function hydrateDeferredSlides() {
+    document.querySelectorAll('.slide[data-bg]').forEach(slide => {
+        const bgUrl = slide.getAttribute('data-bg');
+        if (bgUrl) {
+            slide.style.backgroundImage = `url('${bgUrl}')`;
+            slide.removeAttribute('data-bg');
+        }
+    });
+}
 
 // Live Flash Sale Countdown Timer
 function initFlashTimer() {
@@ -62,8 +74,9 @@ async function fetchFeaturedProducts() {
         }
 
         grid.innerHTML = featured.map(product => {
-            const imageSrc = product.image || 'assets/placeholder.png';
-            const rating = product.rating || 4.5;
+            const origImg = product.image || 'assets/placeholder.png';
+            const imageSrc = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
+            const rating = Number(product.rating || 4.5);
 
             // Badges
             let badgeHtml = '';
@@ -81,13 +94,15 @@ async function fetchFeaturedProducts() {
                 else starsHtml += '<i class="fa-regular fa-star"></i>';
             }
 
+            const itemId = product._id || product.id;
+
             return `
-            <div class="product" onclick="window.location.href = 'product.html?id=${product._id}'">
+            <div class="product" onclick="window.location.href = 'product.html?id=${itemId}'">
                 <div class="product-image-wrapper">
                     ${badgeHtml}
-                    <img src="${imageSrc}" alt="${product.name}" onerror="this.src='assets/placeholder.png'">
+                    <img src="${imageSrc}" alt="${product.name}" loading="lazy" decoding="async" onerror="if(window.mkHandleImgError){mkHandleImgError(this,'${origImg}')}else{this.src='assets/placeholder.png'}">
                     <div class="product-actions">
-                         <button class="action-btn" title="View Details" onclick="event.stopPropagation(); window.location.href='product.html?id=${product._id}'">
+                         <button class="action-btn" title="View Details" onclick="event.stopPropagation(); window.location.href='product.html?id=${itemId}'">
                             <i class="fa-regular fa-eye"></i>
                          </button>
                     </div>
@@ -96,11 +111,11 @@ async function fetchFeaturedProducts() {
                     <div class="product-category">${product.category || 'General'}</div>
                     <h3 class="product-title">${product.name}</h3>
                     <div class="rating-stars">
-                        ${starsHtml} <span class="rating-text">(${rating})</span>
+                        ${starsHtml} <span class="rating-text">(${rating.toFixed(1)})</span>
                     </div>
                     <div class="price-row">
-                        <div class="product-price">$${product.price ? product.price.toFixed(2) : '0.00'}</div>
-                        <button class="add-btn" id="home-add-${product._id}" onclick="event.stopPropagation(); addToCartHome('${product._id}')">
+                        <div class="product-price">$${product.price ? Number(product.price).toFixed(2) : '0.00'}</div>
+                        <button class="add-btn" id="home-add-${itemId}" onclick="event.stopPropagation(); addToCartHome('${itemId}')">
                              Add
                         </button>
                     </div>
@@ -115,23 +130,28 @@ async function fetchFeaturedProducts() {
     }
 }
 
+let _carouselTimer = null;
 function startCarousel() {
     const slides = document.querySelectorAll('.slide');
     if (slides.length === 0) return;
 
-    setInterval(() => {
-        moveSlide(1);
-    }, 4000);
+    if (_carouselTimer) clearInterval(_carouselTimer);
+    _carouselTimer = setInterval(() => {
+        moveSlide(1, false);
+    }, 4500);
 }
 
-function moveSlide(n) {
+function moveSlide(n, resetTimer = true) {
     const slides = document.querySelectorAll('.slide');
     if (!slides.length) return;
 
     slides[slideIndex].classList.remove('active');
     slideIndex = (slideIndex + n + slides.length) % slides.length;
     slides[slideIndex].classList.add('active');
+
+    if (resetTimer) startCarousel();
 }
+window.moveSlide = moveSlide;
 
 // Add to Cart from Home Page (Restricted to logged-in users; prompts modal for guests)
 function addToCartHome(productId) {

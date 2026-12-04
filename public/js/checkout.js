@@ -2,6 +2,9 @@
 // M.K. STORE — Checkout Logic (Protected, User-Scoped)
 // ==========================================
 
+let _appliedPromoDiscountRate = 0;
+let _appliedPromoCode = null;
+
 document.addEventListener('DOMContentLoaded', () => {
     // 1. Strict Auth Check
     const token = localStorage.getItem('token');
@@ -24,15 +27,64 @@ document.addEventListener('DOMContentLoaded', () => {
     if (user.zip) document.getElementById('chk-zip').value = user.zip;
     if (user.phone) document.getElementById('chk-phone').value = user.phone;
 
-    // 3. Load user's isolated cart
+    // 3. Payment Method Card Highlight Toggle
+    const paymentRadios = document.querySelectorAll('input[name="paymentMethod"]');
+    paymentRadios.forEach(radio => {
+        radio.addEventListener('change', () => {
+            document.querySelectorAll('.payment-card-option').forEach(card => card.classList.remove('active'));
+            const parentCard = radio.closest('.payment-card-option');
+            if (parentCard) parentCard.classList.add('active');
+        });
+    });
+
+    // 4. Promo Code Support (MKFIRST20)
+    const applyPromoBtn = document.getElementById('apply-promo-btn');
+    const promoInput = document.getElementById('promo-code-input');
+    if (applyPromoBtn && promoInput) {
+        applyPromoBtn.addEventListener('click', () => applyPromoCode(promoInput.value));
+        promoInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                applyPromoCode(promoInput.value);
+            }
+        });
+    }
+
+    // 5. Load user's isolated cart
     loadCheckoutCart();
 
-    // 4. Place order event listener
+    // 6. Place order event listener
     const placeOrderBtn = document.getElementById('place-order-btn');
     if (placeOrderBtn) {
         placeOrderBtn.addEventListener('click', handlePlaceOrder);
     }
 });
+
+function applyPromoCode(rawCode) {
+    const code = (rawCode || '').trim().toUpperCase();
+    const feedbackEl = document.getElementById('promo-feedback');
+    if (!feedbackEl) return;
+
+    if (code === 'MKFIRST20') {
+        _appliedPromoDiscountRate = 0.20;
+        _appliedPromoCode = 'MKFIRST20';
+        feedbackEl.style.display = 'block';
+        feedbackEl.style.color = '#16a34a';
+        feedbackEl.innerHTML = '<i class="fa-solid fa-circle-check"></i> Coupon <b>MKFIRST20</b> applied! 20% instant savings unlocked.';
+        if (window.showToast) window.showToast('20% Discount applied!', 'success');
+    } else if (!code) {
+        _appliedPromoDiscountRate = 0;
+        _appliedPromoCode = null;
+        feedbackEl.style.display = 'none';
+    } else {
+        _appliedPromoDiscountRate = 0;
+        _appliedPromoCode = null;
+        feedbackEl.style.display = 'block';
+        feedbackEl.style.color = '#ef4444';
+        feedbackEl.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Invalid promo code. Try <b>MKFIRST20</b> for 20% OFF!';
+    }
+    loadCheckoutCart();
+}
 
 function getCheckoutCart() {
     if (window.UserCart) {
@@ -43,13 +95,23 @@ function getCheckoutCart() {
     return JSON.parse(localStorage.getItem(key)) || [];
 }
 
+function calculateCheckoutTotals(cart) {
+    const subtotal = cart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.quantity || 1)), 0);
+    const discount = parseFloat((subtotal * _appliedPromoDiscountRate).toFixed(2));
+    const shipping = subtotal > 50 ? 0 : 5;
+    const total = parseFloat(Math.max(0, subtotal - discount + shipping).toFixed(2));
+    return { subtotal, discount, shipping, total };
+}
+
 function loadCheckoutCart() {
     const cart = getCheckoutCart();
     const container = document.getElementById('checkout-items');
     const subtotalEl = document.getElementById('checkout-subtotal');
+    const discountLineEl = document.getElementById('promo-discount-line');
+    const discountEl = document.getElementById('checkout-discount');
+    const appliedPromoLabel = document.getElementById('applied-promo-label');
     const shippingEl = document.getElementById('checkout-shipping');
     const totalEl = document.getElementById('checkout-total');
-    let subtotal = 0;
 
     if (!cart || cart.length === 0) {
         alert('Your cart is empty. Please add items before checking out.');
@@ -59,11 +121,12 @@ function loadCheckoutCart() {
 
     if (container) {
         container.innerHTML = cart.map(item => {
+            const origImg = item.image || 'assets/placeholder.png';
+            const optImg = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
             const itemTotal = ((parseFloat(item.price) || 0) * (item.quantity || 1));
-            subtotal += itemTotal;
             return `
                 <div class="order-summary-item" style="align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid #f1f5f9;">
-                    <img src="${item.image || 'assets/placeholder.png'}" alt="${item.name}" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" onerror="this.src='assets/placeholder.png'">
+                    <img src="${optImg}" alt="${item.name}" loading="lazy" decoding="async" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid #e2e8f0;" onerror="if(window.mkHandleImgError){mkHandleImgError(this,'${origImg}')}else{this.src='assets/placeholder.png'}">
                     <div style="flex-grow:1;">
                         <div style="font-weight:600; color:#0f172a; font-size:0.95rem;">${item.name}</div>
                         <small style="color:#64748b;">Qty: ${item.quantity || 1} &times; $${(parseFloat(item.price) || 0).toFixed(2)}</small>
@@ -74,10 +137,18 @@ function loadCheckoutCart() {
         }).join('');
     }
 
-    const shipping = subtotal > 50 ? 0 : 5;
-    const total = subtotal + shipping;
+    const { subtotal, discount, shipping, total } = calculateCheckoutTotals(cart);
 
     if (subtotalEl) subtotalEl.textContent = `$${subtotal.toFixed(2)}`;
+    if (discountLineEl && discountEl) {
+        if (discount > 0 && _appliedPromoCode) {
+            discountLineEl.style.display = 'flex';
+            discountEl.textContent = `-$${discount.toFixed(2)}`;
+            if (appliedPromoLabel) appliedPromoLabel.textContent = _appliedPromoCode;
+        } else {
+            discountLineEl.style.display = 'none';
+        }
+    }
     if (shippingEl) shippingEl.textContent = shipping === 0 ? 'FREE' : `$${shipping.toFixed(2)}`;
     if (totalEl) totalEl.textContent = `$${total.toFixed(2)}`;
 }
@@ -114,19 +185,20 @@ function handlePlaceOrder() {
         return;
     }
 
-    const subtotal = cart.reduce((sum, item) => sum + ((parseFloat(item.price) || 0) * (item.quantity || 1)), 0);
-    const shipping = subtotal > 50 ? 0 : 5;
-    const total = parseFloat((subtotal + shipping).toFixed(2));
+    const { total } = calculateCheckoutTotals(cart);
 
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Securing Order...';
     btn.disabled = true;
 
+    const paymentEl = document.querySelector('input[name="paymentMethod"]:checked');
     const shippingDetails = {
         name: document.getElementById('chk-name').value.trim(),
         address: document.getElementById('chk-address').value.trim(),
         city: document.getElementById('chk-city').value.trim(),
         zip: document.getElementById('chk-zip').value.trim(),
-        phone: document.getElementById('chk-phone').value.trim()
+        phone: document.getElementById('chk-phone').value.trim(),
+        paymentMethod: paymentEl ? paymentEl.value : 'card',
+        promoCode: _appliedPromoCode || null
     };
 
     const token = localStorage.getItem('token');
@@ -175,6 +247,6 @@ function handlePlaceOrder() {
                 alert(`Order failed: ${err.message}`);
             }
             btn.disabled = false;
-            btn.innerHTML = 'Pay & Place Order';
+            btn.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Place Order & Pay';
         });
 }

@@ -23,7 +23,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // DOM Elements
     const productGrid = document.querySelector('.product-grid');
     const filterOptions = document.querySelectorAll('.filter-option input');
-    const sortSelect = document.querySelector('.sort-options select');
+    const sortSelect = document.getElementById('sort') || document.querySelector('.sort-wrapper select, .sort-options select');
     const filterToggle = document.querySelector('.filter-toggle');
     const filters = document.querySelector('.filters');
     const closeFilters = document.querySelector('.close-filters');
@@ -38,7 +38,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Check for search OR category query in URL
         const urlParams = new URLSearchParams(window.location.search);
-        const searchQuery = urlParams.get('search');
+        const searchQuery = urlParams.get('search') || urlParams.get('q');
         const categoryQuery = urlParams.get('category') || window.pageCategory;
 
         if (searchQuery) {
@@ -70,8 +70,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function applySearchFilter(query) {
         const lowerQuery = query.toLowerCase();
         filteredProducts = products.filter(p =>
-            p.name.toLowerCase().includes(lowerQuery) ||
-            (p.category && p.category.toLowerCase().includes(lowerQuery))
+            (p.name && p.name.toLowerCase().includes(lowerQuery)) ||
+            (p.category && p.category.toLowerCase().includes(lowerQuery)) ||
+            (p.description && p.description.toLowerCase().includes(lowerQuery))
         );
         currentPage = 1;
         displayProducts();
@@ -200,29 +201,56 @@ document.addEventListener('DOMContentLoaded', function () {
             return true;
         });
 
+        // Preserve active sort selection whenever filters change
+        if (sortSelect && sortSelect.value !== 'featured' && sortSelect.value !== 'default') {
+            sortFilteredList(sortSelect.value);
+        }
+
         currentPage = 1;
         displayProducts();
     }
 
-    // Apply sorting
-    function applySorting() {
-        const sortValue = sortSelect.value;
-
+    function sortFilteredList(sortValue) {
         filteredProducts.sort((a, b) => {
             switch (sortValue) {
                 case 'price-low':
-                    return a.price - b.price;
+                    return Number(a.price) - Number(b.price);
                 case 'price-high':
-                    return b.price - a.price;
+                    return Number(b.price) - Number(a.price);
                 case 'rating':
-                    return (b.rating || 0) - (a.rating || 0);
+                    return Number(b.rating || 0) - Number(a.rating || 0);
                 default:
                     return 0;
             }
         });
+    }
 
+    // Apply sorting
+    function applySorting() {
+        const sortValue = sortSelect ? sortSelect.value : 'featured';
+        if (sortValue === 'featured' || sortValue === 'default') {
+            applyFilters();
+            return;
+        }
+        sortFilteredList(sortValue);
+        currentPage = 1;
         displayProducts();
     }
+
+    window.resetShopFilters = function () {
+        document.querySelectorAll('input[name="price"]:checked, input[name="rating"]:checked').forEach(inp => {
+            inp.checked = false;
+        });
+        if (sortSelect) sortSelect.value = 'featured';
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('category') || url.searchParams.has('search') || url.searchParams.has('q')) {
+            window.location.href = 'shop.html';
+            return;
+        }
+        filteredProducts = [...products];
+        currentPage = 1;
+        displayProducts();
+    };
 
     function generateStars(rating) {
         let starsHtml = '';
@@ -244,7 +272,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Determine if we are in "Default View" (No search, no category filter selected, first page)
         const urlParams = new URLSearchParams(window.location.search);
-        const searchQuery = urlParams.get('search');
+        const searchQuery = urlParams.get('search') || urlParams.get('q');
         // Note: filteredProducts might be filtered by sidebar options even if URL is clean
         // We check if we are filtering.
 
@@ -255,7 +283,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const isFiltering = searchQuery || activeCategory ||
             document.querySelector('input[name="price"]:checked') ||
             document.querySelector('input[name="rating"]:checked') ||
-            (sortSelect && sortSelect.value !== 'default');
+            (sortSelect && sortSelect.value !== 'featured' && sortSelect.value !== 'default');
+
+        const subtitleEl = document.querySelector('.shop-header .text-muted');
+        if (subtitleEl) {
+            const countShown = isFiltering ? filteredProducts.length : products.length;
+            subtitleEl.textContent = `Showing ${countShown} verified product${countShown === 1 ? '' : 's'} with express dispatch`;
+        }
 
         if (!isFiltering && currentPage === 1) {
             displayCategorySliders();
@@ -357,7 +391,16 @@ document.addEventListener('DOMContentLoaded', function () {
         productGrid.innerHTML = '';
 
         if (productsToShow.length === 0) {
-            productGrid.innerHTML = '<p class="no-products">No products found matching your criteria.</p>';
+            productGrid.innerHTML = `
+                <div style="grid-column:1/-1; text-align:center; padding:3.5rem 1.5rem; background:#fff; border:1px solid #e2e8f0; border-radius:20px;">
+                    <i class="fa-solid fa-box-open" style="font-size:2.5rem; color:#94a3b8; margin-bottom:1rem; display:block;"></i>
+                    <h3 style="color:#0f172a; margin-bottom:0.5rem;">No products match these filters</h3>
+                    <p style="color:#64748b; margin-bottom:1.25rem;">Try broadening your price range or rating filter to see more items.</p>
+                    <button type="button" class="mk-btn-primary" onclick="resetShopFilters()" style="padding:10px 22px; font-size:0.9rem;">
+                        <i class="fa-solid fa-rotate-left"></i> Reset Filters
+                    </button>
+                </div>`;
+            if (paginationContainer) paginationContainer.style.display = 'none';
             if (pageNumbers) pageNumbers.textContent = '0 / 0';
             return;
         }
@@ -442,22 +485,21 @@ document.addEventListener('DOMContentLoaded', function () {
     // Helper for inner content (reused)
     function createProductCardInnerHtml(product) {
         // Image & Badges
-        const imageSrc = product.image || 'assets/placeholder.png';
-        const rating = product.rating || 4.5;
+        const origImg = product.image || 'assets/placeholder.png';
+        const imageSrc = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
+        const rating = Number(product.rating || 4.5);
+        const itemId = product._id || product.id;
 
         let badgeHtml = '';
         if (product.price > 50 && product.price < 100) badgeHtml = '<span class="badge sale">Sale</span>';
-        else if (Math.random() > 0.8) badgeHtml = '<span class="badge new">New</span>';
+        else if (rating >= 4.8) badgeHtml = '<span class="badge new">Top Rated</span>';
 
         return `
             <div class="product-image-wrapper">
                 ${badgeHtml}
-                <img src="${imageSrc}" alt="${product.name}" onerror="this.src='assets/placeholder.png'">
+                <img src="${imageSrc}" alt="${product.name}" loading="lazy" decoding="async" onerror="if(window.mkHandleImgError){mkHandleImgError(this,'${origImg}')}else{this.src='assets/placeholder.png'}">
                 <div class="product-actions">
-                        <button class="action-btn" onclick="event.stopPropagation(); console.log('Wishlist ${product._id}')">
-                        <i class="fa-regular fa-heart"></i>
-                        </button>
-                        <button class="action-btn" onclick="event.stopPropagation(); window.location.href='product.html?id=${product._id}'">
+                        <button class="action-btn" onclick="event.stopPropagation(); window.location.href='product.html?id=${itemId}'" title="View Details">
                         <i class="fa-regular fa-eye"></i>
                         </button>
                 </div>
@@ -466,11 +508,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 <div class="product-category">${product.category || 'General'}</div>
                 <h3 class="product-title">${product.name}</h3>
                 <div class="rating-stars">
-                    ${generateStars(rating)} <span class="rating-text">(${Math.floor(Math.random() * 200) + 50})</span>
+                    ${generateStars(rating)} <span class="rating-text">(${rating.toFixed(1)})</span>
                 </div>
                 <div class="price-row">
-                    <div class="product-price">$${product.price ? product.price.toFixed(2) : '0.00'}</div>
-                    <button class="add-btn add-to-cart-btn" data-product-id="${product._id}" onclick="event.stopPropagation()">
+                    <div class="product-price">$${product.price ? Number(product.price).toFixed(2) : '0.00'}</div>
+                    <button class="add-btn add-to-cart-btn" data-product-id="${itemId}" onclick="event.stopPropagation()">
                             Add
                     </button>
                 </div>
@@ -482,7 +524,7 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.add-to-cart-btn').forEach(button => {
             button.addEventListener('click', function () {
                 const productId = this.getAttribute('data-product-id');
-                const product = products.find(p => p._id === productId);
+                const product = products.find(p => (p._id || p.id) === productId);
                 if (product) {
                     addToCart(product, this);
                 }

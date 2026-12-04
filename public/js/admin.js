@@ -193,7 +193,7 @@ async function loadOrders(container) {
                     <div style="font-weight:700; font-size: 1rem; color: var(--admin-text);">${customerName}</div>
                     <div style="font-size: 0.75rem; color: var(--admin-text-muted); font-weight: 500;">${customerCity}</div>
                 </td>
-                <td><div style="color: var(--admin-brand); font-weight:800; font-size: 1.2rem; letter-spacing: -0.02em;">${total}</div></td>
+                <td><div style="color: var(--admin-brand); font-weight:800; font-size: 1.2rem; letter-spacing: -0.02em;">$${total}</div></td>
                 <td>
                     <span class="status-badge status-${status.toLowerCase()}" style="font-family: var(--font-heading); font-size: 0.7rem; letter-spacing: 0.05em;">${status}</span>
                 </td>
@@ -272,7 +272,7 @@ async function loadProducts(container) {
             <tr>
                 <td>
                     <div style="width: 50px; height: 50px; background: white; border-radius: 12px; display: flex; align-items: center; justify-content: center; padding: 5px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-                        <img src="${p.image}" alt="${p.name}" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+                        <img src="${p.image}" alt="${p.name}" loading="lazy" decoding="async" style="max-width: 100%; max-height: 100%; object-fit: contain;">
                     </div>
                 </td>
                 <td><div style="font-weight:700; font-size: 1.05rem; color: var(--admin-text);">${p.name}</div></td>

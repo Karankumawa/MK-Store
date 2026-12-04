@@ -69,6 +69,12 @@ document.addEventListener('DOMContentLoaded', async function () {
     async function syncAndDisplayCart() {
         let cart = window.UserCart ? window.UserCart.getCart() : [];
 
+        // If localStorage cart is empty, check backend isolated cart first
+        if (cart.length === 0 && window.UserCart && typeof window.UserCart.syncWithBackend === 'function') {
+            await window.UserCart.syncWithBackend();
+            cart = window.UserCart.getCart();
+        }
+
         if (cart.length === 0) {
             if (emptyCart) emptyCart.style.display = 'block';
             if (cartContent) cartContent.style.display = 'none';
@@ -134,10 +140,12 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         if (cartItemsWrapper) {
             cartItemsWrapper.innerHTML = cart.map((item, idx) => {
+                const origImg = item.image || 'assets/placeholder.png';
+                const optImg = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
                 const itemTotal = ((parseFloat(item.price) || 0) * (item.quantity || 1)).toFixed(2);
                 return `
                     <div class="cart-item" data-id="${item._id || item.id}">
-                        <img src="${item.image || 'assets/placeholder.png'}" alt="${item.name}" class="item-image" onerror="this.src='assets/placeholder.png'">
+                        <img src="${optImg}" alt="${item.name}" class="item-image" loading="lazy" decoding="async" onerror="if(window.mkHandleImgError){mkHandleImgError(this,'${origImg}')}else{this.src='assets/placeholder.png'}">
                         <div class="cart-item-details">
                             <div class="cart-item-title">${item.name}</div>
                             <div class="cart-item-price">$${(parseFloat(item.price) || 0).toFixed(2)} each <span style="color:#64748b; font-size:0.85rem;">(Total: $${itemTotal})</span></div>

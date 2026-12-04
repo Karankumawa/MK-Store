@@ -7,15 +7,18 @@
     <meta name="description" content="Experience the future of shopping at M.K. Store.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+    <link rel="preload" as="image" href="https://images.unsplash.com/photo-1550009158-9efff6c623a5?auto=format&fit=crop&w=1200&q=75" fetchpriority="high">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript></noscript>
     
-    <!-- Link styles -->
-    <link rel="stylesheet" href="css/style.css?v=3">
-    <link rel="stylesheet" href="css/product.css?v=3">
-    <link rel="stylesheet" href="css/cart.css?v=3">
-    <link rel="stylesheet" href="css/login.css?v=3">
-    <link rel="stylesheet" href="css/shop.css?v=3">
+    <!-- Link styles (only page-required CSS for faster First Contentful Paint) -->
+    <link rel="stylesheet" href="css/style.css?v=5">
+    <link rel="stylesheet" href="css/product.css?v=4">
 </head>
 
 <body>
@@ -34,7 +37,7 @@
     <header id="main-header">
         <nav>
             <a href="index.html" class="logo">
-                <img src="assets/Logo.png" alt="M.K. Store Logo">
+                <img src="assets/Logo.webp" alt="M.K. Store Logo" width="42" height="42" decoding="async" onerror="this.src='assets/Logo.png'">
                 <h1>M.K. Store</h1>
             </a>
             
@@ -62,31 +65,31 @@
         <div class="main-container">
             <div class="category-bar">
                 <a href="shop.html?category=Groceries" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/29327f40e9c4d26b.png" alt="Grocery"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/29327f40e9c4d26b.png" alt="Grocery" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Fresh Grocery</span>
                 </a>
                 <a href="shop.html?category=Mobiles" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/22fddf3c7da4c4f4.png" alt="Mobiles"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/22fddf3c7da4c4f4.png" alt="Mobiles" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Smartphones</span>
                 </a>
                 <a href="shop.html?category=Fashion" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/c12afc017e6f24cb.png" alt="Fashion"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/c12afc017e6f24cb.png" alt="Fashion" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Fashion</span>
                 </a>
                 <a href="shop.html?category=Electronics" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/69c6589653afdb9a.png" alt="Electronics"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/69c6589653afdb9a.png" alt="Electronics" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Electronics</span>
                 </a>
                 <a href="shop.html?category=Home" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/ab7e2b022a4587dd.jpg" alt="Home"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/ab7e2b022a4587dd.jpg" alt="Home" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Home & Living</span>
                 </a>
                 <a href="shop.html?category=Appliances" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/0ff199d1bd27eb98.png" alt="Appliances"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/0ff199d1bd27eb98.png" alt="Appliances" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Appliances</span>
                 </a>
                 <a href="shop.html?category=Toys" class="category-item">
-                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/dff3f7adcf3a90c6.png" alt="Toys"></div>
+                    <div class="cat-icon"><img src="https://rukminim1.flixcart.com/flap/128/128/image/dff3f7adcf3a90c6.png" alt="Toys" width="42" height="42" loading="lazy" decoding="async"></div>
                     <span>Toys & Games</span>
                 </a>
             </div>
@@ -162,21 +165,21 @@
     <!-- Immersive Hero Carousel -->
     <section class="hero-carousel-section">
         <div class="hero-carousel" id="hero-carousel">
-            <div class="slide active" style="background-image: url('https://images.unsplash.com/photo-1550009158-9efff6c623a5?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80');">
+            <div class="slide active" style="background-image: url('https://images.unsplash.com/photo-1550009158-9efff6c623a5?auto=format&fit=crop&w=1200&q=75');">
                 <div class="hero-slide-content">
                     <h2>Next Gen Tech & Gadgets</h2>
                     <p>Discover flagship smartphones, accessories, and audio gear with express doorstep delivery.</p>
                     <a href="shop.html?category=Electronics" class="btn-hero">Explore Catalog</a>
                 </div>
             </div>
-            <div class="slide" style="background-image: url('https://images.unsplash.com/photo-1542838132-92c53300491e?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80');">
+            <div class="slide" data-bg="https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=1200&q=75">
                 <div class="hero-slide-content">
                     <h2>Organic Daily Groceries</h2>
                     <p>Hand-picked fresh daily essentials and grocery items delivered safely to your home.</p>
                     <a href="shop.html?category=Groceries" class="btn-hero">Order Groceries</a>
                 </div>
             </div>
-            <div class="slide" style="background-image: url('https://images.unsplash.com/photo-1445205170230-053b83016050?ixlib=rb-4.0.3&auto=format&fit=crop&w=1600&q=80');">
+            <div class="slide" data-bg="https://images.unsplash.com/photo-1445205170230-053b83016050?auto=format&fit=crop&w=1200&q=75">
                 <div class="hero-slide-content">
                     <h2>Exclusive Fashion</h2>
                     <p>Elevate your everyday wardrobe with our trending collection of premium designer wear.</p>
@@ -280,11 +283,11 @@
 
     <div id="footer-placeholder"></div>
 
-    <script src="js/footer.js"></script>
-    <script src="js/script.js"></script>
-    <script src="js/nav.js"></script>
-    <script src="js/home.js"></script>
-    <script src="js/livehelp.js"></script>
+    <script src="js/footer.js?v=5"></script>
+    <script src="js/script.js?v=5"></script>
+    <script src="js/nav.js?v=5"></script>
+    <script src="js/home.js?v=5"></script>
+    <script src="js/livehelp.js?v=5"></script>
     <script>
         // Check if user is guest and show banner
         document.addEventListener('DOMContentLoaded', () => {

@@ -8,10 +8,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/product.css">
-    <link rel="stylesheet" href="css/cart.css">
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
+    <link rel="stylesheet" href="css/style.css?v=5">
+    <link rel="stylesheet" href="css/product.css?v=4">
 </head>
 
 <body>
@@ -30,7 +31,7 @@
     <header id="main-header">
         <nav>
             <a href="index.html" class="logo">
-                <img src="assets/Logo.png" alt="M.K. Store Logo">
+                <img src="assets/Logo.webp" alt="M.K. Store Logo" width="42" height="42" decoding="async" onerror="this.src='assets/Logo.png'">
                 <h1>M.K. Store</h1>
             </a>
             
@@ -183,7 +184,7 @@
     </main>
 
     <div id="footer-placeholder"></div>
-    <script src="js/footer.js"></script>
+    <script src="js/footer.js?v=5"></script>
 
     <!-- Logic to fetch product -->
     <script>
@@ -272,13 +273,16 @@
                         `;
                     }
 
+                    const origImg = product.image || 'assets/placeholder.png';
+                    const optImg = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
                     const mainImg = document.getElementById('main-product-img');
-                    mainImg.src = product.image || 'assets/placeholder.png';
-                    mainImg.onerror = () => { mainImg.src = 'assets/placeholder.png'; };
+                    mainImg.src = optImg;
+                    mainImg.onerror = () => { if (window.mkHandleImgError) mkHandleImgError(mainImg, origImg); else mainImg.src = 'assets/placeholder.png'; };
 
                     const thumb1 = document.getElementById('thumb-1');
                     if (thumb1) {
-                        thumb1.src = product.image || 'assets/placeholder.png';
+                        thumb1.src = optImg;
+                        thumb1.onerror = () => { if (window.mkHandleImgError) mkHandleImgError(thumb1, origImg); else thumb1.src = 'assets/placeholder.png'; };
                         thumb1.onclick = () => changeImage(thumb1.src, thumb1);
                     }
 
@@ -348,9 +352,9 @@
             }
         }
     </script>
-    <script src="js/script.js"></script>
-    <script src="js/nav.js"></script>
-    <script src="js/livehelp.js"></script>
+    <script src="js/script.js?v=5"></script>
+    <script src="js/nav.js?v=5"></script>
+    <script src="js/livehelp.js?v=5"></script>
 </body>
 
 </html>

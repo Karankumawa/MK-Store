@@ -43,17 +43,23 @@
     toggleBtn.addEventListener('click', toggleWidget);
     closeBtn.addEventListener('click', toggleWidget);
 
+    var escapeChatHtml = function (str) {
+        return String(str || '').replace(/[&<>"']/g, function (s) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s];
+        });
+    };
+
     // Input Handling
     function handleSend() {
         var text = inputEl.value.trim();
         if (!text) return;
-        addMessage(text, 'user');
+        addMessage(escapeChatHtml(text), 'user');
         inputEl.value = '';
         showTyping();
 
         setTimeout(function () {
             processUserInput(text);
-        }, 800);
+        }, 450);
     }
     sendBtn.addEventListener('click', handleSend);
     inputEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); handleSend(); } });
@@ -78,19 +84,19 @@
 
         // State Machine
         if (state.mode === 'contact_name') {
-            state.contactData.name = text;
+            state.contactData.name = escapeChatHtml(text);
             state.mode = 'contact_email';
-            respond("Nice to meet you, " + text + ". What's your email address so we can get back to you?");
+            respond("Nice to meet you, " + state.contactData.name + ". What's your email address so we can get back to you?");
             return;
         }
         if (state.mode === 'contact_email') {
-            state.contactData.email = text;
+            state.contactData.email = escapeChatHtml(text);
             state.mode = 'contact_msg';
             respond("Got it. Please describe your issue or question in detail.");
             return;
         }
         if (state.mode === 'contact_msg') {
-            state.contactData.msg = text;
+            state.contactData.msg = escapeChatHtml(text);
             // Finish Contact Flow
             respond("Thank you! I've logged your request. Our support team will email you at <b>" + state.contactData.email + "</b> shortly.", [
                 { text: 'Start Over', payload: 'RESET' }
@@ -100,13 +106,42 @@
             return;
         }
         if (state.mode === 'track_order') {
-            if (/^(MK-|UT-)?\d+$/i.test(text)) {
-                respond("I checked order <b>" + text.toUpperCase() + "</b>.<br>Status: <span style='color:green;font-weight:bold'>Out for Delivery</span>.<br>Estimated Arrival: Today by 6 PM.", [
-                    { text: 'Check another', payload: 'TRACK' },
+            var token = localStorage.getItem('token');
+            var cleanId = text.replace(/^[#]?MK-/i, '').trim().toLowerCase();
+            if (token && cleanId.length >= 4) {
+                fetch('/api/orders/myorders', { headers: { 'x-auth-token': token } })
+                    .then(function (r) { return r.ok ? r.json() : []; })
+                    .then(function (orders) {
+                        var match = (orders || []).find(function (o) {
+                            var oid = (o._id || o.id || '').toLowerCase();
+                            return oid === cleanId || oid.endsWith(cleanId);
+                        });
+                        if (match) {
+                            respond("Order <b>#MK-" + (match._id || match.id).slice(-6).toUpperCase() + "</b><br>Status: <strong style='color:#4f46e5'>" + escapeChatHtml(match.status) + "</strong><br>Total: <b>$" + Number(match.totalAmount || 0).toFixed(2) + "</b>", [
+                                { text: 'Open My Orders', payload: 'ORDERS_PAGE' },
+                                { text: 'Main Menu', payload: 'RESET' }
+                            ]);
+                        } else {
+                            respond("No order matching <b>" + escapeChatHtml(text) + "</b> was found in your account. You can view all orders on the Orders page.", [
+                                { text: 'Open My Orders', payload: 'ORDERS_PAGE' },
+                                { text: 'Try Another ID', payload: 'TRACK' }
+                            ]);
+                        }
+                    })
+                    .catch(function () {
+                        respond("Unable to reach order service right now. Please view your orders directly on your Orders page.", [
+                            { text: 'Open My Orders', payload: 'ORDERS_PAGE' }
+                        ]);
+                    });
+            } else if (!token) {
+                respond("Please sign in to look up your live order status securely.", [
+                    { text: 'Sign In', payload: 'LOGIN_PAGE' },
                     { text: 'Main Menu', payload: 'RESET' }
                 ]);
             } else {
-                respond("That format doesn't look quite right. Please enter a valid Order ID (e.g., 123456).");
+                respond("Please enter the last 6 characters of your Order ID (e.g. B64547) or visit your Orders page.", [
+                    { text: 'Open My Orders', payload: 'ORDERS_PAGE' }
+                ]);
             }
             return;
         }
@@ -171,6 +206,14 @@
                         window.location.href = 'shop.html';
                         return;
                     }
+                    if (opt.payload === 'ORDERS_PAGE') {
+                        window.location.href = 'orders.html';
+                        return;
+                    }
+                    if (opt.payload === 'LOGIN_PAGE') {
+                        window.location.href = 'login.html';
+                        return;
+                    }
                     if (opt.payload === 'RESET') {
                         startConversation();
                         return;
@@ -179,15 +222,20 @@
                     addMessage(opt.text, 'user');
                     showTyping();
                     setTimeout(function () {
+                        var typing = document.getElementById('ai-typing');
+                        if (typing) typing.remove();
+
                         if (opt.payload === 'CONTACT') startContactFlow();
                         else if (opt.payload === 'TRACK') {
                             state.mode = 'track_order';
-                            respond("Please enter your Order ID.");
+                            respond("Please enter the last 6 characters of your Order ID (e.g. B64547), or open your orders directly:", [
+                                { text: 'Open My Orders', payload: 'ORDERS_PAGE' }
+                            ]);
                         }
                         else if (opt.payload === 'RETURNS') processUserInput('refund');
                         else if (opt.payload === 'FAQ') processUserInput('delivery');
                         else processUserInput(opt.text);
-                    }, 600);
+                    }, 450);
                 };
                 optsDiv.appendChild(btn);
             });

@@ -2,6 +2,12 @@
 // M.K. STORE — Advanced Multi-Field Search Engine
 // ==========================================
 
+function escapeSearchHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[s]));
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
     const urlParams = new URLSearchParams(window.location.search);
     const rawQuery = urlParams.get('q') || urlParams.get('search') || '';
@@ -71,7 +77,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             grid.innerHTML = `
                 <div class="no-results-panel">
                     <i class="fa fa-magnifying-glass"></i>
-                    <h2>No matching products found for "${cleanQuery}"</h2>
+                    <h2>No matching products found for "${escapeSearchHtml(cleanQuery)}"</h2>
                     <p>We couldn't find any products matching your query. Try checking your spelling or search by general categories like "Groceries", "Mobiles", "Fashion", "Electronics", or "Appliances".</p>
                     <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:1.5rem;">
                         <a href="shop.html" class="mk-btn-primary">
@@ -95,23 +101,24 @@ document.addEventListener('DOMContentLoaded', async () => {
                 else starsHtml += '<i class="fa-regular fa-star"></i>';
             }
 
-            const imageSrc = product.image || 'assets/placeholder.png';
+            const origImg = product.image || 'assets/placeholder.png';
+            const imageSrc = window.mkOptimizeImg ? window.mkOptimizeImg(origImg) : origImg;
             const priceFormatted = Number(product.price || 0).toFixed(2);
             const itemId = product._id || product.id;
 
             return `
             <div class="product" onclick="window.location.href='product.html?id=${itemId}'">
                 <div class="product-image-wrapper">
-                    <img src="${imageSrc}" alt="${product.name}" onerror="this.src='assets/placeholder.png'">
+                    <img src="${escapeSearchHtml(imageSrc)}" alt="${escapeSearchHtml(product.name)}" loading="lazy" decoding="async" onerror="if(window.mkHandleImgError){mkHandleImgError(this,'${escapeSearchHtml(origImg)}')}else{this.src='assets/placeholder.png'}">
                     <div class="product-actions">
-                        <button class="action-btn" title="View details" onclick="event.stopPropagation(); window.location.href='product.html?id=${itemId}'">
+                        <button class="action-btn" title="View details" onclick="event.stopPropagation(); window.location.href='product.html?id=${encodeURIComponent(itemId)}'">
                             <i class="fa-regular fa-eye"></i>
                         </button>
                     </div>
                 </div>
                 <div class="product-info">
-                    <div class="product-category">${product.category || 'General'}</div>
-                    <h3 class="product-title">${product.name}</h3>
+                    <div class="product-category">${escapeSearchHtml(product.category || 'General')}</div>
+                    <h3 class="product-title">${escapeSearchHtml(product.name)}</h3>
                     <div class="rating-stars">
                         ${starsHtml} <span class="rating-text">(${rating.toFixed(1)})</span>
                     </div>

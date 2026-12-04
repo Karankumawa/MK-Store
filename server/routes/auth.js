@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const supabase = require('../config/supabase');
@@ -76,13 +77,16 @@ router.post('/register', async (req, res) => {
         username = username.trim();
         email = email.trim().toLowerCase();
 
-        // Check if user already exists
-        const { data: allUsers } = await supabase.from('users').select('id, email, username');
-        if (allUsers && allUsers.length > 0) {
-            const hasEmail = allUsers.some(u => u.email && u.email.toLowerCase() === email);
-            if (hasEmail) return res.status(400).json({ msg: 'An account with this email already exists' });
-            const hasUser = allUsers.some(u => u.username && u.username.toLowerCase() === username.toLowerCase());
-            if (hasUser) return res.status(400).json({ msg: 'This username is already taken' });
+        // Check if user already exists (targeted queries instead of full table scan)
+        const [{ data: emailMatches }, { data: usernameMatches }] = await Promise.all([
+            supabase.from('users').select('id').eq('email', email).limit(1),
+            supabase.from('users').select('id').eq('username', username).limit(1)
+        ]);
+        if (emailMatches && emailMatches.length > 0) {
+            return res.status(400).json({ msg: 'An account with this email already exists' });
+        }
+        if (usernameMatches && usernameMatches.length > 0) {
+            return res.status(400).json({ msg: 'This username is already taken' });
         }
 
         const salt = await bcrypt.genSalt(10);
@@ -125,25 +129,19 @@ router.post('/login', async (req, res) => {
         let user = null;
         let role = 'user';
 
-        // 1. Try finding in users table (case-insensitive)
-        const { data: allUsers } = await supabase.from('users').select('*');
-        if (allUsers) {
-            const match = allUsers.find(u => u.email && u.email.toLowerCase() === email);
-            if (match) {
-                user = match;
-                role = match.role || 'user';
-            }
+        // 1. Try finding in users table by normalized email
+        const { data: matchedUsers } = await supabase.from('users').select('*').eq('email', email).limit(1);
+        if (matchedUsers && matchedUsers.length > 0) {
+            user = matchedUsers[0];
+            role = user.role || 'user';
         }
 
         // 2. Try finding in admins table if not found
         if (!user) {
-            const { data: allAdmins } = await supabase.from('admins').select('*');
-            if (allAdmins) {
-                const matchAdmin = allAdmins.find(a => a.email && a.email.toLowerCase() === email);
-                if (matchAdmin) {
-                    user = matchAdmin;
-                    role = 'admin';
-                }
+            const { data: matchedAdmins } = await supabase.from('admins').select('*').eq('email', email).limit(1);
+            if (matchedAdmins && matchedAdmins.length > 0) {
+                user = matchedAdmins[0];
+                role = 'admin';
             }
         }
 
@@ -363,7 +361,8 @@ router.post('/google', async (req, res) => {
                     username: user.username,
                     email: user.email,
                     role: user.role || 'user',
-                    picture: user.profile_picture || picture || null
+                    picture: user.profile_picture || picture || null,
+                    profilePicture: user.profile_picture || picture || null
                 }
             });
         });
